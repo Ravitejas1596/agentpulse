@@ -246,12 +246,54 @@ def get_quiz_questions(limit: int = 8) -> dict:
 
 
 def submit_quiz_answer(quiz_id: str, quality: int) -> dict:
-    from db.sm2 import update_sm2
+    """Record a quiz answer and update SM-2 spaced repetition state."""
+    from db.sm2 import calculate_next_review
+    conn = get_connection()
     try:
-        result = update_sm2("default", quiz_id, quality)
-        return result
+        # Get current SM-2 state for this question
+        row = conn.execute(
+            "SELECT repetitions, easiness, interval_days FROM sm2_state WHERE quiz_id=? AND user_id='default'",
+            (quiz_id,),
+        ).fetchone()
+        reps     = row["repetitions"]  if row else 0
+        easiness = row["easiness"]     if row else 2.5
+        interval = row["interval_days"] if row else 0
+
+        # Calculate new SM-2 state
+        result = calculate_next_review(quality, reps, easiness, interval)
+
+        next_review = result["next_review_date"][:10]  # date only
+
+        # Upsert sm2_state
+        conn.execute(
+            """INSERT INTO sm2_state (quiz_id, user_id, repetitions, easiness, interval_days, next_review, last_reviewed)
+               VALUES (?, 'default', ?, ?, ?, ?, ?)
+               ON CONFLICT(quiz_id, user_id) DO UPDATE SET
+                 repetitions=excluded.repetitions,
+                 easiness=excluded.easiness,
+                 interval_days=excluded.interval_days,
+                 next_review=excluded.next_review,
+                 last_reviewed=excluded.last_reviewed""",
+            (quiz_id, result["repetitions"], result["easiness"],
+             result["interval"], next_review, datetime.utcnow().isoformat()),
+        )
+        # Record quiz result
+        score = quality / 5.0
+        conn.execute(
+            "INSERT INTO quiz_results (quiz_id, user_id, score, answered_at) VALUES (?, 'default', ?, ?)",
+            (quiz_id, score, datetime.utcnow().isoformat()),
+        )
+        conn.commit()
+        return {
+            "interval_days": result["interval"],
+            "next_review":   next_review,
+            "easiness":      result["easiness"],
+            "repetitions":   result["repetitions"],
+        }
     except Exception as e:
         return {"error": str(e)}
+    finally:
+        conn.close()
 
 
 def generate_quizzes_from_notes() -> dict:
