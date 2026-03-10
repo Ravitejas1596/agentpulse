@@ -22,21 +22,23 @@ from dotenv import load_dotenv
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 load_dotenv()
 
-from langchain_groq import ChatGroq
-from langchain_core.messages import HumanMessage
+import groq as _groq_sdk
 
 from db.database import get_connection, init_db
 
 
-# ── LLM ──────────────────────────────────────────────────────────────────────
+# ── LLM (direct groq SDK — no langchain dependency) ──────────────────────────
 
-def _get_llm():
-    return ChatGroq(
+def _ask_groq(prompt: str, max_tokens: int = 2000) -> str:
+    client = _groq_sdk.Groq(api_key=os.getenv("GROQ_API_KEY"))
+    resp = client.chat.completions.create(
         model="llama-3.3-70b-versatile",
-        api_key=os.getenv("GROQ_API_KEY"),
+        messages=[{"role": "user", "content": prompt}],
         temperature=0.3,
-        max_tokens=2000,
+        max_tokens=max_tokens,
     )
+    return resp.choices[0].message.content.strip()
+
 
 
 # ── Web search helpers (direct, bypassing MCP for speed) ─────────────────────
@@ -132,8 +134,6 @@ async def learn_topic(
 
     # 3. Groq synthesizes a structured note
     print("  🤖 Synthesizing note with Groq...")
-    llm = _get_llm()
-
     prompt = f"""You are an expert AI tutor creating a study note for a developer learning about: **{topic}**
 
 Here is content collected from the web:
@@ -145,7 +145,7 @@ Create a comprehensive, structured study note. Return ONLY a valid JSON object w
 {{
   "summary": "2-4 paragraph explanation in developer-friendly markdown. Use code snippets where helpful. Explain WHY this matters.",
   "key_points": ["6-8 specific, actionable bullet points the learner should remember. Start each with an action verb."],
-  "difficulty": "beginner" | "intermediate" | "advanced",
+  "difficulty": "beginner | intermediate | advanced",
   "related_topics": ["4-6 related topics to explore next"],
   "one_liner": "A single sentence that captures the core concept (for memory)",
   "practical_example": "A brief concrete example or use case (1-2 sentences)"
@@ -153,9 +153,9 @@ Create a comprehensive, structured study note. Return ONLY a valid JSON object w
 
 Make it specific to {topic}. Be accurate, practical, and developer-focused. No fluff."""
 
-    response = llm.invoke([HumanMessage(content=prompt)])
-    raw = response.content.strip()
+    raw = _ask_groq(prompt, max_tokens=2000)
     raw = re.sub(r"^```json\s*|^```\s*|```$", "", raw, flags=re.MULTILINE).strip()
+
 
     try:
         note_data = json.loads(raw)
