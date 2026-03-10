@@ -1,0 +1,59 @@
+version: "3.9"
+
+services:
+  # FastAPI REST API
+  api:
+    build: .
+    command: uvicorn api.main:app --host 0.0.0.0 --port 8000 --reload
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./data:/app/data # SQLite persistence
+      - .:/app # Live reload in dev
+    env_file:
+      - .env
+    environment:
+      AGENTPULSE_DB_PATH: /app/data/agentpulse.db
+    restart: unless-stopped
+    healthcheck:
+      test: [ "CMD", "curl", "-f", "http://localhost:8000/" ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Streamlit Web UI
+  ui:
+    build: .
+    command: streamlit run ui/app.py --server.port 8501 --server.address 0.0.0.0
+    ports:
+      - "8501:8501"
+    volumes:
+      - ./data:/app/data
+      - .:/app
+    env_file:
+      - .env
+    environment:
+      AGENTPULSE_API_URL: http://api:8000
+      AGENTPULSE_DB_PATH: /app/data/agentpulse.db
+    depends_on:
+      - api
+    restart: unless-stopped
+
+  # APScheduler cron job
+  scheduler:
+    build: .
+    command: python scheduler.py
+    volumes:
+      - ./data:/app/data
+      - .:/app
+    env_file:
+      - .env
+    environment:
+      AGENTPULSE_DB_PATH: /app/data/agentpulse.db
+    depends_on:
+      - api
+    restart: unless-stopped
+
+volumes:
+  # Named volume for SQLite data (optional, map to ./data by default)
+  agentpulse_data:

@@ -1,0 +1,32 @@
+services:
+  - type: web
+    name: agentpulse-api
+    env: python
+    plan: free
+    buildCommand: pip install -r requirements.txt && python -c "from db.database import init_db; init_db()"
+    startCommand: uvicorn api.main:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GMAIL_ADDRESS
+        sync: false
+      - key: GMAIL_APP_PASSWORD
+        sync: false
+      - key: PYTHONPATH
+        value: .
+    disk:
+      name: agentpulse-data
+      mountPath: /data
+      sizeGB: 1
+
+  - type: web
+    name: agentpulse-ui
+    env: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: streamlit run ui/app.py --server.port $PORT --server.address 0.0.0.0 --server.headless true
+    envVars:
+      - key: AGENTPULSE_API_URL
+        sync: false   # Set to your agentpulse-api Render URL
+      - key: PYTHONPATH
+        value: .

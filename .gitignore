@@ -1,0 +1,61 @@
+# Environment (NEVER commit)
+.env
+*.env
+.env.*
+!.env.example
+
+# Google OAuth credentials (NEVER commit)
+credentials.json
+token.json
+
+# Database (local data)
+data/
+*.db
+*.sqlite
+*.sqlite3
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.egg-info/
+dist/
+build/
+.eggs/
+*.egg
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Virtual environments
+venv/
+.venv/
+env/
+ENV/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+/tmp/
+
+# Streamlit cache
+.streamlit/secrets.toml
+
+# Keys / tokens (extra safety net)
+*.pem
+*.key
+*.p12
+*_secret*
+*_token*
+*_credentials*
