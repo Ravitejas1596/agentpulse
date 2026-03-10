@@ -358,9 +358,20 @@ elif page == "📝 My Notes":
 # ══════════════════════════════════════════════════════════════════════════════
 elif page == "🧠 Quiz":
     st.title("🧠 Quiz Mode")
-    st.caption("Spaced repetition — questions scheduled by the SM-2 algorithm")
 
-    quiz_data = get_quiz_questions(limit=8)
+    # ── Mode toggle ───────────────────────────────────────────────────────────
+    col_hdr, col_toggle = st.columns([3, 1])
+    with col_hdr:
+        st.caption("Spaced repetition — SM-2 schedules when to review each question")
+    with col_toggle:
+        practice_mode = st.toggle("🎯 Practice Mode", value=st.session_state.get("practice_mode", False),
+                                  help="Practice Mode shows ALL questions in random order, ignoring due dates")
+    st.session_state["practice_mode"] = practice_mode
+
+    if practice_mode:
+        st.info("🎯 **Practice Mode ON** — showing all questions in random order (SM-2 schedule ignored)")
+
+    quiz_data = get_quiz_questions(limit=10 if practice_mode else 8, show_all=practice_mode)
 
     if not quiz_data or not quiz_data.get("questions"):
         st.info("🎉 No review questions due right now!")
@@ -368,6 +379,7 @@ elif page == "🧠 Quiz":
 **How to get quiz questions:**
 1. Go to **📚 Learn Today** → study any topic → questions are **auto-generated**
 2. Run **▶ Run Newsletter Pipeline** — also generates topic-based questions
+3. Toggle **🎯 Practice Mode** above to practice all questions regardless of due dates
         """)
         if st.button("⚡ Generate Quizzes from My Notes Now", type="primary"):
             with st.spinner("Generating quiz questions from your notes…"):
@@ -376,7 +388,8 @@ elif page == "🧠 Quiz":
             st.rerun()
     else:
         questions = quiz_data["questions"]
-        st.markdown(f"**{len(questions)} question(s)** ready — let's go!")
+        mode_label = "all questions (practice)" if practice_mode else "questions due for review"
+        st.markdown(f"**{len(questions)} {mode_label}** — let's go!")
 
         if "q_answers" not in st.session_state:
             st.session_state.q_answers = {}
@@ -415,7 +428,7 @@ elif page == "🧠 Quiz":
                 if q.get("explanation"):
                     st.info(f"💡 {q['explanation']}")
 
-                if qid not in st.session_state.q_answers:
+                if qid not in st.session_state.q_answers and not practice_mode:
                     res = submit_quiz_answer(qid, quality)
                     st.session_state.q_answers[qid] = res
                     if res and not res.get("error"):
@@ -423,7 +436,14 @@ elif page == "🧠 Quiz":
 
             st.markdown("</div>", unsafe_allow_html=True)
 
-        if st.button("🔄 Refresh Questions"):
+        st.divider()
+        bcol1, bcol2 = st.columns(2)
+        if bcol1.button("🔄 New Set of Questions", use_container_width=True):
+            st.session_state.q_answers = {}
+            st.session_state.q_revealed = {}
+            st.rerun()
+        if bcol2.button("🎯 Toggle Practice Mode", use_container_width=True):
+            st.session_state["practice_mode"] = not practice_mode
             st.session_state.q_answers = {}
             st.session_state.q_revealed = {}
             st.rerun()

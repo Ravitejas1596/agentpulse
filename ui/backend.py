@@ -211,20 +211,30 @@ def delete_note(note_id: int) -> dict:
 # QUIZ
 # ═══════════════════════════════════════════════════════════════════════════════
 
-def get_quiz_questions(limit: int = 8) -> dict:
+def get_quiz_questions(limit: int = 8, show_all: bool = False) -> dict:
     conn = get_connection()
     try:
         today = datetime.utcnow().date().isoformat()
-        rows = conn.execute(
-            """SELECT q.quiz_id, q.topic, q.difficulty, q.question, q.options,
-                      q.correct_answer, q.explanation
-               FROM quiz_questions q
-               LEFT JOIN sm2_state s ON q.quiz_id = s.quiz_id AND s.user_id = 'default'
-               WHERE s.next_review IS NULL OR s.next_review <= ?
-               ORDER BY COALESCE(s.next_review, '1970-01-01') ASC
-               LIMIT ?""",
-            (today, limit),
-        ).fetchall()
+        if show_all:
+            rows = conn.execute(
+                """SELECT q.quiz_id, q.topic, q.difficulty, q.question, q.options,
+                          q.correct_answer, q.explanation
+                   FROM quiz_questions q
+                   ORDER BY RANDOM()
+                   LIMIT ?""",
+                (limit,),
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                """SELECT q.quiz_id, q.topic, q.difficulty, q.question, q.options,
+                          q.correct_answer, q.explanation
+                   FROM quiz_questions q
+                   LEFT JOIN sm2_state s ON q.quiz_id = s.quiz_id AND s.user_id = 'default'
+                   WHERE s.next_review IS NULL OR s.next_review <= ?
+                   ORDER BY COALESCE(s.next_review, '1970-01-01') ASC
+                   LIMIT ?""",
+                (today, limit),
+            ).fetchall()
         questions = []
         for r in rows:
             try:
