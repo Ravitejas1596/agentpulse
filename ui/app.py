@@ -14,23 +14,22 @@ from datetime import datetime
 import streamlit as st
 
 # ── Backend (direct function calls — no HTTP) ─────────────────────────────────
-from ui.backend import (
-    delete_note,
-    generate_quizzes_from_notes,
-    get_dashboard_stats,
-    get_issues,
-    get_latest_issue,
-    get_note,
-    get_notes,
-    get_quiz_questions,
-    get_user_profile,
-    learn_topic,
-    run_pipeline,
-    send_progress_report,
-    set_user_interests,
-    submit_quiz_answer,
-    subscribe,
-)
+try:
+    # Streamlit Cloud: ui/ is on sys.path, so import directly
+    from backend import (
+        delete_note, generate_quizzes_from_notes, get_dashboard_stats,
+        get_issues, get_latest_issue, get_note, get_notes,
+        get_quiz_questions, get_user_profile, learn_topic, run_pipeline,
+        send_progress_report, set_user_interests, submit_quiz_answer, subscribe,
+    )
+except ModuleNotFoundError:
+    # Local dev: run from repo root
+    from ui.backend import (
+        delete_note, generate_quizzes_from_notes, get_dashboard_stats,
+        get_issues, get_latest_issue, get_note, get_notes,
+        get_quiz_questions, get_user_profile, learn_topic, run_pipeline,
+        send_progress_report, set_user_interests, submit_quiz_answer, subscribe,
+    )
 
 # ── Page config ───────────────────────────────────────────────────────────────
 st.set_page_config(
